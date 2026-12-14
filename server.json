@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.yuyi-shenlu/lotmi-seller-auto",
+  "title": "Lotmi Seller Auto MCP",
+  "description": "Lotmi seller MCP server: read-only shop, product, order and dashboard tools via FastAPI.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/yuyi-shenlu/lotmi-seller-auto-mcp-skill#readme",
+  "repository": {
+    "url": "https://github.com/yuyi-shenlu/lotmi-seller-auto-mcp-skill",
+    "source": "github",
+    "id": "1495947966",
+    "subfolder": "lotmi-auto/app/integrations/mcp"
+  }
+}

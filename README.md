@@ -161,4 +161,14 @@ uvicorn app.main:create_app --factory --app-dir server --host 127.0.0.1 --port 8
 
 ## License
 
-待定。使用前请联系作者确认授权范围。
+[MIT](LICENSE) © 2026 yuyi-shenlu
+
+## MCP / Skill 社区收录
+
+本项目的 MCP Server 与 Agent Skills 已按开放标准整理，可独立安装：
+
+- **MCP Server**：见 [`server.json`](server.json)（官方 MCP Registry 元数据）
+- **Agent Skills**：见 [`dist/skills/`](dist/skills/)（7 个符合 `SKILL.md` 开放标准的可安装技能）
+- **上架清单与各社区提交步骤**：见 [`COMMUNITY_LISTING.md`](COMMUNITY_LISTING.md)
+
+> 提示：这些工具面向 Lotmi 卖家场景，需配合本项目的 FastAPI 服务与 Lotmi 账号使用；一期默认 Mock / dry-run，写操作需单独授权。

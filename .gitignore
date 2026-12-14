@@ -68,3 +68,8 @@ Thumbs.db
 
 # ===== 大体积 API 抓取产物（可按需保留）=====
 88676207/*.json
+
+# ===== 例外：Agent Skills 社区分发包（上面的 dist/ 规则不覆盖它）=====
+!dist/
+!dist/skills/
+!dist/skills/**
