@@ -1,0 +1,25 @@
+# 密钥与环境文件：绝不入库
+api-key.env
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# 虚拟环境
+.venv/
+venv/
+ENV/
+
+# 测试与运行时数据
+.pytest_cache/
+.coverage
+htmlcov/
+data/*.db
+data/*.db-wal
+data/*.db-shm

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lotmi 上品草稿箱</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1f2329; --ink-2: #646a73;
+    --line: #e5e6eb; --accent: #2f6bff; --accent-soft: #eef3ff;
+    --ok: #0f9d58; --ok-soft: #e6f4ec; --warn: #d97706; --warn-soft: #fdf3e3;
+    --danger: #d93025; --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 60px; }
+  header h1 { font-size: 20px; margin-bottom: 4px; }
+  header .sub { color: var(--ink-2); font-size: 12px; margin-bottom: 12px; }
+  .notice { background: var(--accent-soft); border: 1px solid #c9d9ff; border-radius: var(--radius);
+            padding: 10px 14px; font-size: 12.5px; color: #2b4bcc; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab { border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+         padding: 5px 14px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .state { text-align: center; color: var(--ink-2); padding: 48px 0; }
+  .state.err { color: var(--danger); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 16px; margin-bottom: 14px; }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+              flex-wrap: wrap; margin-bottom: 8px; }
+  .meta { color: var(--ink-2); font-size: 12px; }
+  .badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; margin-right: 6px; }
+  .b-draft   { background: var(--warn-soft); color: var(--warn); }
+  .b-confirmed { background: var(--ok-soft); color: var(--ok); }
+  .b-submitted { background: #e8eaf0; color: #4c5566; }
+  .b-published { background: #ece7fb; color: #6b4fd8; }
+  .b-src { background: var(--accent-soft); color: #2b4bcc; }
+  .title-ru { font-size: 15px; font-weight: 600; word-break: break-word; margin: 6px 0; }
+  .trans { color: var(--ink-2); font-size: 12.5px; word-break: break-word; margin: 2px 0 6px; }
+  .trans::before { content: '译：'; color: #8a9099; }
+  .cand-trans { color: var(--ink-2); font-size: 12px; margin: 2px 0 0; }
+  .cand-trans::before { content: '译：'; color: #8a9099; }
+  .cand-main { flex: 1; min-width: 0; }
+  .cand-main p { word-break: break-word; }
+  .len { color: var(--ink-2); font-weight: 400; font-size: 12px; }
+  .len.over { color: var(--danger); font-weight: 700; }
+  .cands { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 10px; }
+  .cands h4 { font-size: 12.5px; color: var(--ink-2); margin-bottom: 6px; }
+  .cand { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .cand:last-child { border-bottom: none; }
+  .cand p { flex: 1; word-break: break-word; }
+  .cand button, .card-actions button { flex-shrink: 0; }
+  button { font-size: 12.5px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:disabled { opacity: .55; cursor: not-allowed; }
+  button.mini { padding: 3px 10px; }
+  .card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .detail { display: none; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+  .detail.open { display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid .full { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 3px; }
+  input, textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 8px;
+       padding: 7px 10px; font-size: 13px; font-family: inherit; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; min-height: 60px; }
+  .needs { color: var(--warn); font-size: 12px; margin-top: 8px; }
+  .pub-result { color: var(--ink-2); font-size: 12px; margin-top: 8px; word-break: break-word;
+                background: #f0f2f5; border-radius: 8px; padding: 6px 10px; }
+  .msg { border-radius: 8px; padding: 8px 12px; margin-top: 10px; font-size: 12.5px; display: none; }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); display: block; }
+  .msg.bad { background: #fdeaea; color: var(--danger); display: block; }
+  .toast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%);
+           background: var(--ink); color: #fff; padding: 8px 18px; border-radius: 8px;
+           font-size: 13px; z-index: 99; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .toast.err { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📦 Lotmi 上品草稿箱</h1>
+    <p class="sub">AI 生成草稿 → 在线审核编辑 → 确认后由 WorkBuddy 走闸门提交 · 标题 ≤255 字符 · 实物数据不可为 0</p>
+  </header>
+
+  <div class="notice">
+    ⚠️ 「标记已确认」仅代表审核完成，<b>不等于发布授权</b>。确认后请在 WorkBuddy 对话发送「提交草稿箱」，
+    由系统走确认闸门（dry-run 预览 → 二次凭据 → 审计）提交到 Lotmi；平台审核通过后自动上架。
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-f="DRAFT">待审核</button>
+    <button class="tab" data-f="CONFIRMED">已确认</button>
+    <button class="tab" data-f="SUBMITTED">已提交</button>
+    <button class="tab" data-f="PUBLISHED">已发布</button>
+  </div>
+
+  <div id="content" data-sp-bindable="database" data-sp-database-id="jtshVF4CP3e9wodUdO8b5P"><div class="state">加载中…</div></div>
+</div>
+
+<script>
+(function() {
+  var db = window.__SMART_PAGE__ && window.__SMART_PAGE__.database;
+  var content = document.getElementById('content');
+  if (!db) { content.innerHTML = '<div class="state err">页面宿主未就绪（缺少数据库 SDK），请在 WorkBuddy 内打开本页。</div>'; return; }
+
+  var DATABASE_ID = 'jtshVF4CP3e9wodUdO8b5P';
+  var rows = [];
+  var filter = 'DRAFT';
+  var MAX_TITLE = 255;
+
+  function setState(text, isErr) {
+    content.innerHTML = '';
+    var div = document.createElement('div');
+    div.className = 'state' + (isErr ? ' err' : '');
+    div.textContent = text;
+    content.appendChild(div);
+  }
+
+  function loadAll(startCursor, acc, guard) {
+    acc = acc || []; guard = guard || 0;
+    if (guard > 50) { rows = acc; render(); return; }
+    db.query({ databaseId: DATABASE_ID, pageSize: 200, startCursor: startCursor })
+      .then(function(result) {
+        acc = acc.concat(result.results || []);
+        var next = result.nextCursor;
+        if (result.hasMore && next && next !== startCursor && (result.results || []).length) {
+          loadAll(next, acc, guard + 1);
+        } else { rows = acc; render(); }
+      })
+      .catch(function(err) {
+        console.error('[drafts] 加载失败:', err);
+        setState('草稿加载失败：' + String(err && err.message || err), true);
+      });
+  }
+
+  function render() {
+    var list = rows.filter(function(r) { return (r['审核状态'] || 'DRAFT') === filter; });
+    if (!list.length) {
+      content.innerHTML = '<div class="state">草稿箱为空——把商品图片发给 WorkBuddy，AI 生成后会自动写入这里。</div>';
+      return;
+    }
+    content.innerHTML = '';
+    list.forEach(function(r) { content.appendChild(buildCard(r, filter === 'CONFIRMED')); });
+  }
+
+  function buildCard(r, expandFields) {
+    var card = document.createElement('div'); card.className = 'card';
+    var id = r._id;
+    var status = r['审核状态'] || 'DRAFT';
+
+    var top = document.createElement('div'); top.className = 'card-top';
+    var left = document.createElement('div');
+    var b = document.createElement('span');
+    b.className = 'badge ' + (status === 'DRAFT' ? 'b-draft' : status === 'CONFIRMED' ? 'b-confirmed' : status === 'SUBMITTED' ? 'b-submitted' : 'b-published');
+    b.textContent = status === 'DRAFT' ? '待审核' : status === 'CONFIRMED' ? '已确认' : status === 'SUBMITTED' ? '已提交' : '已发布';
+    var src = document.createElement('span'); src.className = 'badge b-src';
+    src.textContent = srcLabel(r['标题来源']);
+    left.appendChild(b); left.appendChild(src);
+    var meta = document.createElement('span'); meta.className = 'meta';
+    meta.textContent = (r['offer_id'] || '—') + ' · 图片: ' + (r['商品图片'] || '—') + (r['批次ID'] ? ' · 批次 ' + r['批次ID'] : '');
+    top.appendChild(left); top.appendChild(meta); card.appendChild(top);
+
+    var t = document.createElement('p'); t.className = 'title-ru';
+    var ru = r['俄语标题'] || '';
+    var len = document.createElement('span');
+    len.className = 'len' + (ru.length > MAX_TITLE ? ' over' : '');
+    len.textContent = ' (' + ru.length + '/' + MAX_TITLE + ')';
+    t.appendChild(document.createTextNode(ru || '（标题为空）')); t.appendChild(len);
+    card.appendChild(t);
+    // 中文翻译注释
+    var ruTrans = r['标题中文翻译'] || '';
+    if (ruTrans) {
+      var tr = document.createElement('p'); tr.className = 'trans'; tr.textContent = ruTrans;
+      card.appendChild(tr);
+    }
+
+    // 已确认选项卡内：字段区直接展开在标题/翻译下方，候选标题之前；其他选项卡保持原布局
+    var confirmed = status === 'CONFIRMED' && expandFields;
+    var detail = document.createElement('div'); detail.className = 'detail' + (confirmed ? ' open' : '');
+    var grid = document.createElement('div'); grid.className = 'grid';
+    var fields = [
+      ['俄语标题', 'textarea', 'full'], ['标题中文翻译', 'textarea', 'full'],
+      ['商品描述', 'textarea', 'full'], ['描述中文翻译', 'textarea', 'full'],
+      ['候选中文翻译', 'textarea', 'full'],
+      ['类目ID', 'input', ''], ['类型ID', 'input', ''], ['offer_id', 'input', ''],
+      ['长mm', 'number', ''], ['宽mm', 'number', ''], ['高mm', 'number', ''],
+      ['重量g', 'number', ''], ['价格', 'number', ''], ['VAT', 'input', ''],
+      ['币种', 'input', ''], ['图片URL', 'input', 'full']
+    ];
+    fields.forEach(function(f) {
+      var cell = document.createElement('div'); if (f[2] === 'full') cell.className = 'full';
+      var lab = document.createElement('label'); lab.textContent = f[0]; cell.appendChild(lab);
+      var inp = document.createElement(f[1] === 'textarea' ? 'textarea' : 'input');
+      if (f[1] === 'number') inp.type = 'number'; inp.step = 'any';
+      inp.setAttribute('data-f', f[0]);
+      inp.value = f[1] === 'textarea' ? (r[f[0]] || '') : (r[f[0]] != null ? String(r[f[0]]) : '');
+      cell.appendChild(inp); grid.appendChild(cell);
+    });
+    detail.appendChild(grid);
+    var msg = document.createElement('p'); msg.className = 'msg'; detail.appendChild(msg);
+    if (confirmed) card.appendChild(detail);
+
+    // 候选标题（每条候选下方附中文翻译注释）
+    var cands = parseCands(r['候选标题']);
+    var candTrans = parseCands(r['候选中文翻译']);
+    if (cands.length && status !== 'SUBMITTED' && status !== 'PUBLISHED') {
+      var box = document.createElement('div'); box.className = 'cands';
+      var h = document.createElement('h4'); h.textContent = '候选标题（点「采用」替换主标题）'; box.appendChild(h);
+      cands.forEach(function(c, i) {
+        var row = document.createElement('div'); row.className = 'cand';
+        var main = document.createElement('div'); main.className = 'cand-main';
+        var p = document.createElement('p'); p.textContent = c;
+        main.appendChild(p);
+        var ct = candTrans[i] || '';
+        if (ct) { var ctEl = document.createElement('p'); ctEl.className = 'cand-trans'; ctEl.textContent = ct; main.appendChild(ctEl); }
+        var btn = document.createElement('button'); btn.className = 'mini'; btn.textContent = '采用';
+        btn.addEventListener('click', function() {
+          adoptCandidate(id, c, ct, i, btn);
+        });
+        row.appendChild(main); row.appendChild(btn); box.appendChild(row);
+      });
+      card.appendChild(box);
+    }
+
+    // 待复核
+    if (r['待复核']) {
+      var n = document.createElement('p'); n.className = 'needs';
+      n.textContent = '⚠ 待复核：' + r['待复核'];
+      card.appendChild(n);
+    }
+
+    // 发布结果（后台监听进程回写）
+    if (r['发布结果']) {
+      var pr = document.createElement('p'); pr.className = 'pub-result';
+      pr.textContent = '📢 ' + r['发布结果'];
+      card.appendChild(pr);
+    }
+
+    // 操作
+    var act = document.createElement('div'); act.className = 'card-actions';
+    var editBtn = document.createElement('button'); editBtn.textContent = confirmed ? '收起' : '编辑';
+    var confirmBtn = document.createElement('button'); confirmBtn.className = 'primary';
+    confirmBtn.textContent = status === 'DRAFT' ? '标记已确认' : (status === 'CONFIRMED' ? '撤回确认' : (status === 'SUBMITTED' ? '已提交（锁定）' : '已发布（锁定）'));
+    if (status !== 'DRAFT' && status !== 'CONFIRMED') confirmBtn.disabled = true;
+    act.appendChild(editBtn); act.appendChild(confirmBtn);
+    // 发布按钮（已确认卡片右侧）：点一下即下达发布指令，后台监听进程自动执行，无需输入文字
+    if (status === 'CONFIRMED') {
+      var pubBtn = document.createElement('button'); pubBtn.className = 'primary';
+      var reqVal = (r['发布请求'] || '').trim();
+      var requested = !!reqVal && reqVal.indexOf('DONE') !== 0;
+      pubBtn.textContent = requested ? '发布处理中…' : (reqVal ? '重新发布' : '发布');
+      if (requested) pubBtn.disabled = true;
+      pubBtn.addEventListener('click', function() {
+        var ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        pubBtn.disabled = true; pubBtn.textContent = '发布处理中…';
+        db.updateRecord({ databaseId: DATABASE_ID, recordId: id, properties: { '发布请求': { text: ts }, '发布结果': { text: '' } } })
+          .then(function() {
+            toast('发布指令已发送，后台约 15 秒内自动处理（当前 dry-run，真实提交待阶段 5 批准）。');
+            setTimeout(function() { loadAll(); }, 20000); // 自动拉取后台处理结果
+          })
+          .catch(function(err) {
+            console.error('[drafts] 发布指令发送失败:', err);
+            pubBtn.disabled = false; pubBtn.textContent = '发布';
+            toast('发布指令发送失败：' + String(err && err.message || err), true);
+          });
+      });
+      act.appendChild(pubBtn);
+    }
+    card.appendChild(act);
+
+    // 待审核/已提交卡片：字段区默认折叠，放在操作按钮之后
+    if (!confirmed) card.appendChild(detail);
+
+    editBtn.addEventListener('click', function() {
+      detail.classList.toggle('open');
+      editBtn.textContent = detail.classList.contains('open') ? '收起' : '编辑';
+    });
+
+    confirmBtn.addEventListener('click', function() {
+      if (status === 'DRAFT') {
+        // 确认前校验：编辑区展开时读当前输入值，否则读记录值
+        var missing = [];
+        ['类目ID', '类型ID', '长mm', '宽mm', '高mm', '重量g', '价格'].forEach(function(k) {
+          var isNum = ['长mm','宽mm','高mm','重量g','价格'].indexOf(k) >= 0;
+          var v = isNum ? fieldNum(card, r, k) : fieldVal(card, r, k);
+          if (isNum ? !(v > 0) : !v) missing.push(k);
+        });
+        if (missing.length) {
+          detail.classList.add('open');
+          editBtn.textContent = '收起';
+          msg.className = 'msg bad';
+          msg.textContent = '不能确认，以下必填项缺失或为 0：' + missing.join('、') + '（AI 不可猜实物数据，补填后点「保存修改」或直接再点「标记已确认」）';
+          toast('不能确认：' + missing.join('、') + ' 缺失或为 0', true);
+          return;
+        }
+        // 展开编辑区且有改动时随确认一起落库；未展开则只写状态
+        var props = detail.classList.contains('open') ? collect(card) : {};
+        props['审核状态'] = { text: 'CONFIRMED' };
+        card.querySelectorAll('button').forEach(function(b) { b.disabled = true; });
+        db.updateRecord({ databaseId: DATABASE_ID, recordId: id, properties: props })
+          .then(function() {
+            toast('已确认。回 WorkBuddy 对话发送「提交草稿箱」走闸门提交（当前默认 dry-run）。');
+            loadAll();
+          })
+          .catch(function(err) {
+            console.error('[drafts] 确认失败:', err);
+            card.querySelectorAll('button').forEach(function(b) { b.disabled = false; });
+            toast('确认失败：' + String(err && err.message || err), true);
+          });
+      } else if (status === 'CONFIRMED') {
+        card.querySelectorAll('button').forEach(function(b) { b.disabled = true; });
+        db.updateRecord({ databaseId: DATABASE_ID, recordId: id, properties: { '审核状态': { text: 'DRAFT' } } })
+          .then(function() { toast('已撤回确认。'); loadAll(); })
+          .catch(function(err) {
+            console.error('[drafts] 撤回失败:', err);
+            card.querySelectorAll('button').forEach(function(b) { b.disabled = false; });
+            toast('撤回失败：' + String(err && err.message || err), true);
+          });
+      }
+    });
+
+    // 保存按钮（编辑区内动态加）
+    var saveBtn = document.createElement('button'); saveBtn.className = 'primary'; saveBtn.textContent = '保存修改';
+    saveBtn.addEventListener('click', function() {
+      var ruNow = val(card, '俄语标题');
+      if (ruNow.length > MAX_TITLE) {
+        msg.className = 'msg bad'; msg.textContent = '标题超长（' + ruNow.length + '/' + MAX_TITLE + '），请精简后再保存。';
+        return;
+      }
+      var props = collect(card);
+      save(card, id, props, msg, '已保存。', true);
+    });
+    detail.insertBefore(saveBtn, msg);
+
+    return card;
+  }
+
+  // 采用候选标题：直接落库（主标题 + 对应中文翻译），刷新列表并弹提示
+  function adoptCandidate(recordId, ru, zh, idx, btn) {
+    var props = { '俄语标题': { text: ru } };
+    if (zh) props['标题中文翻译'] = { text: zh };
+    btn.disabled = true;
+    db.updateRecord({ databaseId: DATABASE_ID, recordId: recordId, properties: props })
+      .then(function() {
+        toast('已采用候选 ' + (idx + 1));
+        loadAll();
+      })
+      .catch(function(err) {
+        console.error('[drafts] 采用失败:', err);
+        btn.disabled = false;
+        toast('采用失败：' + String(err && err.message || err), true);
+      });
+  }
+
+  function toast(text, isErr) {
+    var t = document.createElement('div');
+    t.className = 'toast' + (isErr ? ' err' : '');
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function() { t.remove(); }, 2600);
+  }
+
+  function save(card, recordId, props, msg, okText, rerender) {    var btns = card.querySelectorAll('button');
+    btns.forEach(function(b) { b.disabled = true; });
+    db.updateRecord({ databaseId: DATABASE_ID, recordId: recordId, properties: props })
+      .then(function() {
+        msg.className = 'msg ok'; msg.textContent = okText;
+        btns.forEach(function(b) { b.disabled = false; });
+        var st = card.querySelector('.card-top .badge');
+        if (props['审核状态']) {
+          var st2 = props['审核状态'];
+          st.textContent = st2 === 'DRAFT' ? '待审核' : st2 === 'CONFIRMED' ? '已确认' : st2 === 'SUBMITTED' ? '已提交' : '已发布';
+          st.className = 'badge ' + (st2 === 'DRAFT' ? 'b-draft' : st2 === 'CONFIRMED' ? 'b-confirmed' : st2 === 'SUBMITTED' ? 'b-submitted' : 'b-published');
+        }
+        if (rerender) { loadAll(); }
+      })
+      .catch(function(err) {
+        console.error('[drafts] 保存失败:', err);
+        msg.className = 'msg bad'; msg.textContent = '保存失败：' + esc(String(err && err.message || err));
+        btns.forEach(function(b) { b.disabled = false; });
+      });
+  }
+
+  function collect(card) {
+    var props = {};
+    ['俄语标题', '标题中文翻译', '商品描述', '描述中文翻译', '候选中文翻译',
+     '类目ID', '类型ID', 'offer_id', '币种', 'VAT', '图片URL'].forEach(function(k) {
+      props[k] = { text: val(card, k) };
+    });
+    ['长mm', '宽mm', '高mm', '重量g', '价格'].forEach(function(k) {
+      var n = num(card, k);
+      props[k] = { number: n > 0 ? n : null };
+    });
+    return props;
+  }
+
+  function val(card, f) { var el = card.querySelector('[data-f="' + f + '"]'); return el ? el.value.trim() : ''; }
+  function num(card, f) { var v = parseFloat(val(card, f)); return isNaN(v) ? 0 : v; }
+  // 校验用：优先读编辑区输入值，未展开时回退到记录值（隐藏输入不存在也不会误判为空）
+  function fieldVal(card, r, f) {
+    var el = card.querySelector('[data-f="' + f + '"]');
+    if (el) return el.value.trim();
+    var v = r[f];
+    return v == null ? '' : String(v);
+  }
+  function fieldNum(card, r, f) { var v = parseFloat(fieldVal(card, r, f)); return isNaN(v) ? 0 : v; }
+  function updateLen(card, text) {
+    var len = card.querySelector('.len');
+    if (len) { len.textContent = ' (' + text.length + '/' + MAX_TITLE + ')';
+               len.className = 'len' + (text.length > MAX_TITLE ? ' over' : ''); }
+  }
+  function parseCands(s) {
+    if (!s) return [];
+    try { var a = JSON.parse(s); return Array.isArray(a) ? a.filter(Boolean) : []; }
+    catch (e) { return s.split('\n').filter(Boolean); }
+  }
+  function srcLabel(s) {
+    return s === 'history_reuse' ? '复用历史' : s === 'image_new' ? '图片新词' : s === 'manual' ? '手动' : (s || '—');
+  }
+  function esc(s) { return s.replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  document.getElementById('tabs').addEventListener('click', function(e) {
+    var btn = e.target.closest('.tab'); if (!btn) return;
+    document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+    btn.classList.add('active');
+    filter = btn.getAttribute('data-f');
+    render();
+  });
+
+  loadAll();
+})();
+</script>
+</body>
+</html>

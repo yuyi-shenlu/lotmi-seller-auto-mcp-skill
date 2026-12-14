@@ -1,0 +1,70 @@
+# ===== 凭证与密钥（最高优先级：绝不提交）=====
+api-key.env
+公司服-root.env
+*.env
+*.env.*
+!*.env.example
+.env
+.env.*
+!.env.example
+*credentials*
+*CREDENTIALS*
+*secret*
+*password*
+id_rsa*
+*.pem
+*.key
+
+# ===== 交付包（内含真实凭证，见 HANDOVER-CREDENTIALS.md）=====
+*.zip
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# ===== 虚拟环境 =====
+.venv/
+venv/
+env/
+ENV/
+
+# ===== 运行时数据 / 数据库 / 日志 =====
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+server/data/
+lotmi-auto/data/
+data/
+inbox/
+uploads/
+
+# ===== 测试临时目录 =====
+.review_pytest_tmp/
+.pytest_cache/
+
+# ===== 编辑器 / 系统 =====
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ===== WorkBuddy 会话内部数据 =====
+.workbuddy/
+
+# ===== 大体积 API 抓取产物（可按需保留）=====
+88676207/*.json

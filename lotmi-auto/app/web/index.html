@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lotmi 只读看板 · Mock 演示</title>
+  <style>
+    :root { color-scheme: light; --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --bg:#f6f7fb; --accent:#2f5bea; --warn:#b54708; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:18px 28px; }
+    h1 { margin:0; font-size:22px; }
+    .sub { color:var(--muted); font-size:13px; margin-top:6px; }
+    .banner { display:inline-block; margin-top:10px; padding:6px 10px; border-radius:6px; background:#fffaeb; color:var(--warn); border:1px solid #fedf89; font-weight:700; font-size:13px; }
+    main { max-width:1180px; margin:22px auto; padding:0 20px 40px; }
+    .grid { display:grid; gap:14px; }
+    .cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .card, .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+    .card .label { color:var(--muted); font-size:13px; }
+    .card .value { font-size:26px; font-weight:700; margin-top:6px; }
+    .panels { grid-template-columns: 1fr; margin-top:16px; }
+    h2 { font-size:16px; margin:0 0 12px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; background:#fafbfc; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+    select, input, button { padding:7px 10px; border:1px solid var(--line); border-radius:6px; font-size:13px; background:#fff; }
+    button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+    .error { color:#b42318; background:#fef3f2; border:1px solid #fecdca; padding:10px; border-radius:6px; margin-bottom:12px; }
+    .muted { color:var(--muted); }
+    code { background:#f2f4f7; padding:2px 5px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Lotmi 店铺只读看板</h1>
+    <div class="sub">阶段 1-3 演示 · 统一 REST 接口 · 写操作默认禁写</div>
+    <div class="banner" id="modeBanner">演示数据 / Mock（非真实店铺数据，不得用于经营决策或对账）</div>
+  </header>
+  <main>
+    <div id="errorBox" class="error" hidden></div>
+    <section class="grid cards" id="metricCards"></section>
+    <section class="grid panels">
+      <div class="panel">
+        <h2>店铺与仓库概览</h2>
+        <div id="overview" class="muted">加载中…</div>
+      </div>
+      <div class="panel">
+        <h2>商品列表</h2>
+        <div class="toolbar">
+          <label>状态
+            <select id="productStatus">
+              <option value="">全部</option>
+              <option value="active">在售</option>
+              <option value="inactive">下架</option>
+              <option value="draft">草稿</option>
+            </select>
+          </label>
+          <label>每页 <input id="pageSize" type="number" min="1" max="50" value="5" style="width:72px" /></label>
+          <button id="prevProduct">上一页</button>
+          <button id="nextProduct">下一页</button>
+          <span class="muted" id="productCursor"></span>
+        </div>
+        <table>
+          <thead><tr><th>SKU</th><th>商品</th><th>状态</th><th>价格</th><th>库存</th><th>更新时间</th></tr></thead>
+          <tbody id="productRows"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>订单列表</h2>
+        <div class="toolbar">
+          <label>每页 <input id="orderPageSize" type="number" min="1" max="50" value="5" style="width:72px" /></label>
+          <button id="prevOrder">上一页</button>
+          <button id="nextOrder">下一页</button>
+          <span class="muted" id="orderCursor"></span>
+        </div>
+        <table>
+          <thead><tr><th>订单号</th><th>状态</th><th>金额</th><th>履约</th><th>创建时间</th></tr></thead>
+          <tbody id="orderRows"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>接口说明</h2>
+        <p class="muted">只读端点：<code>/api/dashboard</code>、<code>/api/products</code>、<code>/api/orders</code>、<code>/api/seller-info</code>、<code>/api/warehouses</code>。写端点默认返回 <code>E_DRY_RUN</code>。</p>
+      </div>
+    </section>
+  </main>
+  <script>
+    const state = { productCursor: '', productHistory: [], orderCursor: '', orderHistory: [] };
+    const $ = (id) => document.getElementById(id);
+
+    async function api(path) {
+      const resp = await fetch(path, { headers: { 'Accept': 'application/json' } });
+      const body = await resp.json();
+      if (!body.ok) throw new Error(body.error ? body.error.code + ': ' + body.error.message : '请求失败');
+      return body.data;
+    }
+
+    function showError(message) {
+      $('errorBox').textContent = message;
+      $('errorBox').hidden = false;
+    }
+
+    function money(value) { return value ? `${value.amount.toFixed(2)} ${value.currency}` : '-'; }
+    function esc(value) { return String(value ?? '').replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+    function renderMetrics(metrics) {
+      const items = [
+        ['在售 SKU', metrics.active_sku_count],
+        ['SKU 总数', metrics.total_sku_count],
+        ['待处理订单', metrics.pending_order_count],
+        ['已送达订单', metrics.delivered_order_count],
+        ['低库存 SKU', metrics.low_stock_sku_count],
+        ['销售额（演示）', money(metrics.revenue)],
+      ];
+      $('metricCards').innerHTML = items.map(([label, value]) =>
+        `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`
+      ).join('');
+    }
+
+    function renderOverview(data) {
+      const warehouses = data.warehouses.map((w) => `${esc(w.name)} (${esc(w.status)})`).join('、');
+      $('overview').innerHTML = `
+        <div><strong>店铺：</strong>${esc(data.seller.name)} · ${esc(data.seller.seller_id)} · ${esc(data.seller.status)}</div>
+        <div style="margin-top:8px"><strong>仓库：</strong>${warehouses || '无'}</div>
+        <div style="margin-top:8px" class="muted">生成时间：${esc(data.generated_at)}</div>`;
+      $('modeBanner').textContent = data.data_mode === 'mock'
+        ? '演示数据 / Mock（非真实店铺数据，不得用于经营决策或对账）'
+        : '实时数据（请确认适配器已通过人工联调门禁）';
+    }
+
+    function renderProducts(page) {
+      $('productRows').innerHTML = page.items.map((p) => `
+        <tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.status)}</td>
+        <td>${esc(money(p.price))}</td><td>${esc(p.stock)}</td><td>${esc(p.updated_at)}</td></tr>`
+      ).join('');
+      $('productCursor').textContent = page.has_more ? '有下一页' : '已到末页';
+      $('nextProduct').disabled = !page.has_more;
+      $('prevProduct').disabled = state.productHistory.length === 0;
+    }
+
+    function renderOrders(page) {
+      $('orderRows').innerHTML = page.items.map((o) => `
+        <tr><td>${esc(o.posting_number)}</td><td>${esc(o.status)}</td><td>${esc(money(o.amount))}</td>
+        <td>${esc(o.fulfillment)}</td><td>${esc(o.created_at)}</td></tr>`
+      ).join('');
+      $('orderCursor').textContent = page.has_more ? '有下一页' : '已到末页';
+      $('nextOrder').disabled = !page.has_more;
+      $('prevOrder').disabled = state.orderHistory.length === 0;
+    }
+
+    async function loadProducts(cursor) {
+      const status = $('productStatus').value;
+      const limit = Number($('pageSize').value) || 5;
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (cursor) query.set('cursor', cursor);
+      if (status) query.set('status', status);
+      const page = await api('/api/products?' + query.toString());
+      renderProducts(page);
+      state.productCursor = page.cursor || '';
+    }
+
+    async function loadOrders(cursor) {
+      const limit = Number($('orderPageSize').value) || 5;
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (cursor) query.set('cursor', cursor);
+      const page = await api('/api/orders?' + query.toString());
+      renderOrders(page);
+      state.orderCursor = page.cursor || '';
+    }
+
+    async function loadAll() {
+      try {
+        $('errorBox').hidden = true;
+        const data = await api('/api/dashboard?limit=5');
+        renderMetrics(data.metrics);
+        renderOverview(data);
+        renderProducts(data.products);
+        renderOrders(data.orders);
+        state.productCursor = data.products.cursor || '';
+        state.orderCursor = data.orders.cursor || '';
+      } catch (err) { showError(err.message); }
+    }
+
+    $('nextProduct').onclick = async () => {
+      if (!state.productCursor) return;
+      state.productHistory.push('');
+      await loadProducts(state.productCursor).catch((e) => showError(e.message));
+    };
+    $('prevProduct').onclick = async () => {
+      const previous = state.productHistory.pop() || '';
+      await loadProducts(previous).catch((e) => showError(e.message));
+    };
+    $('productStatus').onchange = () => { state.productHistory = []; loadProducts('').catch((e) => showError(e.message)); };
+    $('pageSize').onchange = () => { state.productHistory = []; loadProducts('').catch((e) => showError(e.message)); };
+    $('nextOrder').onclick = async () => {
+      if (!state.orderCursor) return;
+      state.orderHistory.push('');
+      await loadOrders(state.orderCursor).catch((e) => showError(e.message));
+    };
+    $('prevOrder').onclick = async () => {
+      const previous = state.orderHistory.pop() || '';
+      await loadOrders(previous).catch((e) => showError(e.message));
+    };
+    $('orderPageSize').onchange = () => { state.orderHistory = []; loadOrders('').catch((e) => showError(e.message)); };
+
+    loadAll();
+  </script>
+</body>
+</html>

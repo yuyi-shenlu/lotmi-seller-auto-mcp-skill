@@ -1,0 +1,19 @@
+[Unit]
+Description=Lotmi 上品发布控制台（FastAPI，仅监听 127.0.0.1:18100）
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/lotmi
+EnvironmentFile=/etc/lotmi/lotmi.env
+ExecStart=/srv/lotmi/venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18100
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

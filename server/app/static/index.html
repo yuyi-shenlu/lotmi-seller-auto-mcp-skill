@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lotmi 上品草稿箱（服务器版）</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1f2329; --ink-2: #646a73;
+    --line: #e5e6eb; --accent: #2f6bff; --accent-soft: #eef3ff;
+    --ok: #0f9d58; --ok-soft: #e6f4ec; --warn: #d97706; --warn-soft: #fdf3e3;
+    --danger: #d93025; --radius: 12px; --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 60px; }
+  header h1 { font-size: 20px; margin-bottom: 4px; }
+  header .sub { color: var(--ink-2); font-size: 12px; margin-bottom: 12px; }
+  .notice { background: var(--accent-soft); border: 1px solid #c9d9ff; border-radius: var(--radius);
+            padding: 10px 14px; font-size: 12.5px; color: #2b4bcc; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab { border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+         padding: 5px 14px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .state { text-align: center; color: var(--ink-2); padding: 48px 0; }
+  .state.err { color: var(--danger); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 16px; margin-bottom: 14px; }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+              flex-wrap: wrap; margin-bottom: 8px; }
+  .meta { color: var(--ink-2); font-size: 12px; }
+  .badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; margin-right: 6px; }
+  .b-draft   { background: var(--warn-soft); color: var(--warn); }
+  .b-confirmed { background: var(--ok-soft); color: var(--ok); }
+  .b-submitted { background: #e8eaf0; color: #4c5566; }
+  .b-published { background: #ece7fb; color: #6b4fd8; }
+  .b-src { background: var(--accent-soft); color: #2b4bcc; }
+  .title-ru { font-size: 15px; font-weight: 600; word-break: break-word; margin: 6px 0; }
+  .trans { color: var(--ink-2); font-size: 12.5px; word-break: break-word; margin: 2px 0 6px; }
+  .trans::before { content: '译：'; color: #8a9099; }
+  .cand-trans { color: var(--ink-2); font-size: 12px; margin: 2px 0 0; }
+  .cand-trans::before { content: '译：'; color: #8a9099; }
+  .phrase-panel { border: 1px dashed var(--line); background: #fafbfc; border-radius: 10px;
+                  padding: 6px 10px; margin: 7px 0 9px; }
+  .phrase-toggle { border: none; background: transparent; padding: 3px 0; font-size: 12.5px;
+                   color: var(--accent); cursor: pointer; }
+  .phrase-toggle::before { content: '▸ '; }
+  .phrase-toggle[aria-expanded="true"]::before { content: '▾ '; }
+  .phrase-body { margin-top: 6px; }
+  .phrase-body[hidden] { display: none !important; }
+  .words { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .word-chip { border: 1px solid var(--line); background: #fff; border-radius: 6px;
+               padding: 3px 8px; font-size: 11.5px; cursor: pointer; color: var(--ink);
+               transition: transform 140ms var(--ease-out), border-color 140ms ease, background-color 140ms ease; }
+  .word-chip .word-zh { color: var(--ink-2); font-size: 10.5px; margin-left: 5px; }
+  .word-chip .word-count { color: #8a9099; font-size: 10px; margin-left: 4px; }
+  .word-chip.selected { background: var(--accent-soft); border-color: var(--accent); color: #2b4bcc; }
+  .word-chip.added { opacity: .45; cursor: default; background: #f2f3f5; }
+  @media (hover: hover) and (pointer: fine) {
+    .word-chip:not(.added):hover { border-color: var(--accent); transform: translateY(-1px); }
+  }
+  .word-chip:not(.added):active { transform: scale(0.97); }
+  .phrase-actions { display: flex; gap: 6px; margin-top: 7px; }
+  .cand-main { flex: 1; min-width: 0; }
+  .cand-main p { word-break: break-word; }
+  .len { color: var(--ink-2); font-weight: 400; font-size: 12px; }
+  .len.over { color: var(--danger); font-weight: 700; }
+  .cands { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 10px; }
+  .cands h4 { font-size: 12.5px; color: var(--ink-2); margin-bottom: 6px; }
+  .cand { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .cand:last-child { border-bottom: none; }
+  .cand p { flex: 1; word-break: break-word; }
+  .cand button, .card-actions button { flex-shrink: 0; }
+  button { font-size: 12.5px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:disabled { opacity: .55; cursor: not-allowed; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.mini { padding: 3px 10px; }
+  .card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .detail { display: none; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+  .detail.open { display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid .full { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 3px; }
+  input, textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 8px;
+       padding: 7px 10px; font-size: 13px; font-family: inherit; background: #fff; color: var(--ink); }
+  input[readonly], select[disabled] { background: #f2f3f5; color: var(--ink-2); }
+  textarea { resize: vertical; min-height: 60px; }
+  .needs { color: var(--warn); font-size: 12px; margin-top: 8px; }
+  .pub-result { color: var(--ink-2); font-size: 12px; margin-top: 8px; word-break: break-word;
+                background: #f0f2f5; border-radius: 8px; padding: 6px 10px; }
+  .hint { color: var(--ink-2); font-size: 12px; margin-top: 6px; }
+  .msg { border-radius: 8px; padding: 8px 12px; margin-top: 10px; font-size: 12.5px; display: none; }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); display: block; }
+  .msg.bad { background: #fdeaea; color: var(--danger); display: block; }
+  .imgs { margin-top: 6px; }
+  .imgs a { display: inline-block; margin: 0 8px 4px 0; font-size: 12px; color: var(--accent); word-break: break-all; }
+  .toast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%);
+           background: var(--ink); color: #fff; padding: 8px 18px; border-radius: 8px;
+           font-size: 13px; z-index: 99; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .toast.err { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📦 Lotmi 上品草稿箱（服务器版）</h1>
+    <p class="sub">AI 生成草稿 → 在线审核编辑 → 确认后点「发布」由服务器直连 Lotmi 上架 · 标题 ≤255 字符 · 实物数据不可为 0</p>
+  </header>
+
+  <div class="notice">
+    ⚠️ 点「发布」会在 Lotmi 线上<b>真实创建商品</b>。发布前请核对类目、必填属性、尺寸重量与价格；
+    发布结果与失败原因会回写在本卡片上。币种由服务器按账户设置自动填充，不需要手工填。
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-f="DRAFT">待审核</button>
+    <button class="tab" data-f="CONFIRMED">已确认</button>
+    <button class="tab" data-f="SUBMITTED">已提交</button>
+    <button class="tab" data-f="PUBLISHED">已发布</button>
+  </div>
+
+  <div id="content"><div class="state">加载中…</div></div>
+</div>
+
+<script>
+(function() {
+  var content = document.getElementById('content');
+  var rows = [];
+  var filter = 'DRAFT';
+  var MAX_TITLE = 255;
+  var REFRESH_MS = 20000;
+  var categoryOptions = [];   // 类目/类型候选（一次加载，供所有卡片复用）
+  var attributeCache = {};    // category:type -> 属性列表
+  var historyTitles = [];     // 店铺历史真实标题（供「预加词卡」使用）
+
+  function setState(text, isErr) {
+    content.textContent = '';
+    var div = document.createElement('div');
+    div.className = 'state' + (isErr ? ' err' : '');
+    div.textContent = text;
+    content.appendChild(div);
+  }
+
+  function api(path, options) {
+    return fetch(path, options || {}).then(function(resp) {
+      return resp.text().then(function(text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        if (!resp.ok) {
+          var err = new Error((data && (data.detail || data.message)) || ('HTTP ' + resp.status));
+          err.status = resp.status;
+          err.payload = data;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function toast(text, isErr) {
+    var t = document.createElement('div');
+    t.className = 'toast' + (isErr ? ' err' : '');
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function() { t.remove(); }, 2600);
+  }
+
+  function loadCategories() {
+    return api('/api/v1/options/categories').then(function(data) {
+      categoryOptions = (data && data.items) || [];
+    }).catch(function(err) {
+      console.error('[drafts] 类目加载失败:', err);
+      toast('类目下拉加载失败：' + err.message, true);
+    });
+  }
+
+  function loadAttributes(categoryId, typeId) {
+    var key = categoryId + ':' + typeId;
+    if (attributeCache[key]) { return Promise.resolve(attributeCache[key]); }
+    return api('/api/v1/options/attributes?category_id=' + encodeURIComponent(categoryId) +
+               '&type_id=' + encodeURIComponent(typeId)).then(function(data) {
+      attributeCache[key] = (data && data.items) || [];
+      return attributeCache[key];
+    });
+  }
+
+  function loadHistory() {
+    return api('/api/v1/options/history').then(function(data) {
+      historyTitles = ((data && data.items) || []).map(function(x) {
+        return String((x && x.name) || '');
+      }).filter(Boolean);
+    }).catch(function(err) {
+      console.error('[drafts] 历史标题加载失败:', err);
+      historyTitles = [];
+    });
+  }
+
+  function load() {
+    return api('/api/v1/drafts?status=' + encodeURIComponent(filter)).then(function(data) {
+      rows = data || [];
+      render();
+    }).catch(function(err) {
+      console.error('[drafts] 加载失败:', err);
+      setState('草稿加载失败：' + err.message, true);
+    });
+  }
+
+  function render() {
+    if (!rows.length) {
+      setState('该选项卡下没有草稿。');
+      return;
+    }
+    content.textContent = '';
+    rows.forEach(function(r) { content.appendChild(buildCard(r, filter === 'CONFIRMED')); });
+  }
+
+  function srcLabel(s) {
+    return s === 'history_reuse' ? '复用历史' : s === 'image_new' ? '图片新词' : s === 'manual' ? '手动' : (s || '—');
+  }
+
+  function statusLabel(s) {
+    return s === 'DRAFT' ? '待审核' : s === 'CONFIRMED' ? '已确认' : s === 'SUBMITTED' ? '已提交' : '已发布';
+  }
+
+  function statusClass(s) {
+    return s === 'DRAFT' ? 'b-draft' : s === 'CONFIRMED' ? 'b-confirmed' : s === 'SUBMITTED' ? 'b-submitted' : 'b-published';
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined && text !== null) { node.textContent = text; }
+    return node;
+  }
+
+  function fieldCell(label, control, full) {
+    var cell = document.createElement('div');
+    if (full) { cell.className = 'full'; }
+    cell.appendChild(el('label', '', label));
+    cell.appendChild(control);
+    return cell;
+  }
+
+  function makeInput(type, value, dataField) {
+    var input = document.createElement('input');
+    input.type = type;
+    if (type === 'number') { input.step = 'any'; }
+    input.setAttribute('data-f', dataField);
+    input.value = value == null ? '' : String(value);
+    return input;
+  }
+
+  function makeTextarea(value, dataField) {
+    var area = document.createElement('textarea');
+    area.setAttribute('data-f', dataField);
+    area.value = value == null ? '' : String(value);
+    return area;
+  }
+
+  function makeSelect(options, value, dataField, placeholder) {
+    var select = document.createElement('select');
+    select.setAttribute('data-f', dataField);
+    if (placeholder) {
+      var blank = el('option', '', placeholder);
+      blank.value = '';
+      select.appendChild(blank);
+    }
+    options.forEach(function(opt) {
+      var node = el('option', '', opt.label);
+      node.value = String(opt.value);
+      if (opt.disabled) { node.disabled = true; }
+      select.appendChild(node);
+    });
+    select.value = value == null ? '' : String(value);
+    return select;
+  }
+
+  function val(card, f) {
+    var node = card.querySelector('[data-f="' + f + '"]');
+    return node ? node.value.trim() : '';
+  }
+
+  function num(card, f) {
+    var v = parseFloat(val(card, f));
+    return isNaN(v) ? 0 : v;
+  }
+
+  // 校验用：编辑区展开时读当前输入值，未展开时回退到记录值（隐藏输入不存在也不会误判为空）
+  function fieldVal(card, r, f) {
+    var detail = card.querySelector('.detail');
+    if (detail && detail.classList.contains('open')) {
+      var node = card.querySelector('[data-f="' + f + '"]');
+      if (node) { return node.value.trim(); }
+    }
+    var v = r[f];
+    return v == null ? '' : String(v);
+  }
+
+  function fieldNum(card, r, f) {
+    var v = parseFloat(fieldVal(card, r, f));
+    return isNaN(v) ? 0 : v;
+  }
+
+  function setMsg(card, text, isErr) {
+    var msg = card.querySelector('.msg');
+    if (!msg) { return; }
+    msg.className = 'msg ' + (isErr ? 'bad' : 'ok');
+    msg.textContent = text;
+  }
+
+  function collect(card) {
+    var props = {};
+    ['name_ru', 'name_zh', 'desc_ru', 'desc_zh'].forEach(function(k) {
+      props[k] = val(card, k);
+    });
+    props.category_id = val(card, 'category_id') ? parseInt(val(card, 'category_id'), 10) : null;
+    props.type_id = val(card, 'type_id') ? parseInt(val(card, 'type_id'), 10) : null;
+    props.depth_mm = num(card, 'depth_mm');
+    props.width_mm = num(card, 'width_mm');
+    props.height_mm = num(card, 'height_mm');
+    props.weight_g = num(card, 'weight_g');
+    props.price = val(card, 'price');
+    props.vat = val(card, 'vat');
+    props.attrs = collectAttrs(card);
+    return props;
+  }
+
+  function collectAttrs(card) {
+    var attrs = {};
+    card.querySelectorAll('[data-attr-id]').forEach(function(node) {
+      var attrId = node.getAttribute('data-attr-id');
+      var isDict = node.getAttribute('data-attr-dict') === '1';
+      var raw = node.value.trim();
+      // 空值也照样提交：后端按「提交的键覆盖、未提交的键保留」合并，
+      // 这样用户清空已渲染属性生效，而未渲染的可选属性（ingest 带入）不会丢。
+      if (isDict) {
+        var label = node.options[node.selectedIndex] ? node.options[node.selectedIndex].textContent : '';
+        if (raw) {
+          attrs[attrId] = { value: label, dictionary_value_id: parseInt(raw, 10) };
+        } else {
+          attrs[attrId] = { value: '', dictionary_value_id: null };
+        }
+      } else {
+        attrs[attrId] = { value: raw, dictionary_value_id: null };
+      }
+    });
+    return attrs;
+  }
+
+  function buildAttributeControls(host, attributes, r) {
+    host.textContent = '';
+    var required = attributes.filter(function(a) { return a.is_required; });
+    if (!required.length) {
+      host.appendChild(el('p', 'hint', '该类目没有必填属性。'));
+      return;
+    }
+    var grid = el('div', 'grid');
+    required.forEach(function(attr) {
+      var current = (r.attrs || {})[String(attr.id)] || {};
+      var control;
+      if (attr.is_dictionary && (attr.values || []).length) {
+        var opts = attr.values.map(function(v) { return { value: v.id, label: v.value }; });
+        control = makeSelect(opts, current.dictionary_value_id || '', 'attr_' + attr.id, '— 请选择 —');
+        control.setAttribute('data-attr-dict', '1');
+      } else {
+        control = makeInput('text', current.value || '', 'attr_' + attr.id);
+        control.setAttribute('data-attr-dict', '0');
+      }
+      control.setAttribute('data-attr-id', String(attr.id));
+      grid.appendChild(fieldCell('必填属性：' + attr.name + '（id ' + attr.id + '）', control, false));
+    });
+    host.appendChild(grid);
+    host.appendChild(el('p', 'hint', '该类目共 ' + attributes.length + ' 个属性，其中 ' + required.length + ' 个必填；此处只填写必填项。'));
+  }
+
+  // 历史词汇：从店铺真实历史标题拆成单个词，折叠按需展开；左键选中，右键确认追加
+  var HISTORY_WORD_ZH = {
+    'женские': '女式（复数）', 'утепленные': '加绒保暖', 'брюки': '长裤/马裤',
+    'верховой': '马术的', 'езды': '骑行', 'одна': '一', 'штука': '件',
+    'одежда': '服装', 'куртка': '夹克', 'женская': '女式', 'утепленная': '加绒保暖',
+    'флисовая': '抓绒', 'леопардовый': '豹纹', 'принт': '印花', 'розовая': '粉色',
+    'молнии': '拉链', 'стойкий': '立（领）', 'воротник': '领子'
+  };
+  var HISTORY_STOPWORDS = { 'для': 1, 'на': 1 };
+
+  function availableHistoryWords(title) {
+    if (!historyTitles.length) { return []; }
+    var counts = {};
+    var display = {};
+    historyTitles.forEach(function(t) {
+      (String(t).match(/[A-Za-zА-Яа-яЁё]+/g) || []).forEach(function(raw) {
+        var key = raw.toLowerCase();
+        if (HISTORY_STOPWORDS[key] || !HISTORY_WORD_ZH[key]) { return; }
+        counts[key] = (counts[key] || 0) + 1;
+        if (!display[key]) { display[key] = raw; }
+      });
+    });
+    var lowered = String(title || '').toLowerCase();
+    return Object.keys(counts).map(function(key) {
+      return {
+        ru: display[key], key: key, zh: HISTORY_WORD_ZH[key], count: counts[key],
+        added: lowered.indexOf(key) >= 0
+      };
+    }).sort(function(a, b) {
+      if (a.added !== b.added) { return a.added ? 1 : -1; }
+      return b.count - a.count || a.ru.localeCompare(b.ru);
+    });
+  }
+
+  function confirmSelectedWords(card, r) {
+    var picked = [];
+    card.querySelectorAll('.word-chip.selected').forEach(function(node) {
+      picked.push({
+        ru: node.getAttribute('data-word-ru'),
+        zh: node.getAttribute('data-word-zh')
+      });
+    });
+    if (!picked.length) { toast('请先左键点选词汇', true); return; }
+    var input = card.querySelector('[data-f="name_ru"]');
+    var current = ((input ? input.value : (r.name_ru || '')) || '').trim();
+    var additions = picked.map(function(w) { return w.ru; });
+    var next = current ? current.replace(/[\s,，]+$/, '') + ', ' + additions.join(', ') : additions.join(', ');
+    if (next.length > MAX_TITLE) {
+      toast('标题超长（' + next.length + '/' + MAX_TITLE + '），未添加', true);
+      return;
+    }
+    var zh = String(r.name_zh || '').trim();
+    var zhAdd = picked.map(function(w) { return w.zh; }).join('、');
+    var nextZh = zh ? zh.replace(/[，,]+$/, '') + '，' + zhAdd : zhAdd;
+    api('/api/v1/drafts/' + r.id, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name_ru: next, name_zh: nextZh })
+    }).then(function() {
+      toast('已追加 ' + picked.length + ' 个历史词');
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 追加历史词失败:', err);
+      setMsg(card, '追加失败：' + err.message, true);
+      toast('追加失败：' + err.message, true);
+    });
+  }
+
+  function buildHistoryPanel(card, r) {
+    var panel = el('div', 'phrase-panel');
+    var toggle = document.createElement('button');
+    toggle.className = 'phrase-toggle';
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    var words = availableHistoryWords(r.name_ru);
+    var selectableCount = words.filter(function(w) { return !w.added; }).length;
+    toggle.textContent = '历史词汇（' + words.length + '）· ' +
+      (selectableCount ? '可加 ' + selectableCount + ' 个，展开选用' : '已全部在标题中');
+    panel.appendChild(toggle);
+
+    var body = el('div', 'phrase-body');
+    body.hidden = true;
+    if (!words.length) {
+      body.appendChild(el('p', 'hint', '历史标题暂不可用，稍后自动重试。'));
+      panel.appendChild(body);
+      return panel;
+    }
+    body.appendChild(el('p', 'hint', '左键点词选中（可多选）→ 右键确认追加；触屏可用下方「确认添加」。'));
+    var row = el('div', 'words');
+    words.forEach(function(w) {
+      var chip = document.createElement('button');
+      chip.className = 'word-chip' + (w.added ? ' added' : '');
+      chip.type = 'button';
+      chip.setAttribute('data-word-key', w.key);
+      chip.setAttribute('data-word-ru', w.ru);
+      chip.setAttribute('data-word-zh', w.zh);
+      chip.appendChild(document.createTextNode(w.ru));
+      chip.appendChild(el('span', 'word-zh', w.zh));
+      chip.appendChild(el('span', 'word-count', '×' + w.count));
+      if (w.added) {
+        chip.disabled = true;
+        chip.title = '该词已在标题中';
+      } else {
+        chip.addEventListener('click', function() { chip.classList.toggle('selected'); });
+      }
+      row.appendChild(chip);
+    });
+    body.appendChild(row);
+
+    var actions = el('div', 'phrase-actions');
+    var confirm = el('button', 'mini primary', '确认添加');
+    confirm.addEventListener('click', function() { confirmSelectedWords(card, r); });
+    var clear = el('button', 'mini', '清空选择');
+    clear.addEventListener('click', function() {
+      body.querySelectorAll('.word-chip.selected').forEach(function(n) { n.classList.remove('selected'); });
+    });
+    actions.appendChild(confirm);
+    actions.appendChild(clear);
+    body.appendChild(actions);
+
+    body.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      confirmSelectedWords(card, r);
+    });
+    toggle.addEventListener('click', function() {
+      var wasOpen = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+      body.hidden = wasOpen;
+    });
+
+    panel.appendChild(body);
+    return panel;
+  }
+
+  function buildCard(r, expandFields) {
+    var card = el('div', 'card');
+    var id = r.id;
+    var status = r.status || 'DRAFT';
+
+    var top = el('div', 'card-top');
+    var left = document.createElement('div');
+    left.appendChild(el('span', 'badge ' + statusClass(status), statusLabel(status)));
+    left.appendChild(el('span', 'badge b-src', srcLabel(r.title_source)));
+    top.appendChild(left);
+    top.appendChild(el('span', 'meta',
+      (r.offer_id || '—') + ' · 图片: ' + ((r.images || []).length) + (r.batch_id ? ' · 批次 ' + r.batch_id : '')));
+    card.appendChild(top);
+
+    var title = el('p', 'title-ru');
+    var ru = r.name_ru || '';
+    title.appendChild(document.createTextNode(ru || '（标题为空）'));
+    var len = el('span', 'len' + (ru.length > MAX_TITLE ? ' over' : ''), ' (' + ru.length + '/' + MAX_TITLE + ')');
+    title.appendChild(len);
+    card.appendChild(title);
+    if (r.name_zh) { card.appendChild(el('p', 'trans', r.name_zh)); }
+
+    // 历史词汇折叠区紧随标题/译注；已提交/已发布锁定不再提供
+    if (status !== 'SUBMITTED' && status !== 'PUBLISHED') {
+      card.appendChild(buildHistoryPanel(card, r));
+    }
+
+    var confirmed = status === 'CONFIRMED' && expandFields;
+    var detail = el('div', 'detail' + (confirmed ? ' open' : ''));
+    buildDetail(card, detail, r);
+
+    // 已确认选项卡：字段区直接展开在标题/翻译下方，候选标题在其后；其他选项卡保持原布局
+    if (confirmed) { card.appendChild(detail); }
+
+    var cands = r.title_candidates || [];
+    if (cands.length && status !== 'SUBMITTED' && status !== 'PUBLISHED') {
+      var box = el('div', 'cands');
+      box.appendChild(el('h4', '', '候选标题（点「采用」替换主标题）'));
+      cands.forEach(function(c, i) {
+        var row = el('div', 'cand');
+        var main = el('div', 'cand-main');
+        main.appendChild(el('p', '', c.ru || ''));
+        if (c.zh) { main.appendChild(el('p', 'cand-trans', c.zh)); }
+        var btn = el('button', 'mini', '采用');
+        btn.addEventListener('click', function() { adoptCandidate(card, r, c, i, btn); });
+        row.appendChild(main); row.appendChild(btn); box.appendChild(row);
+      });
+      card.appendChild(box);
+    }
+
+    if ((r.needs_review || []).length) {
+      card.appendChild(el('p', 'needs', '⚠ 待复核：' + r.needs_review.join('、')));
+    }
+    if (r.publish_result) {
+      card.appendChild(el('p', 'pub-result', '📢 ' + r.publish_result));
+    }
+
+    // 错误/成功提示放在卡片层，永远可见——不能藏在折叠面板里
+    card.appendChild(el('p', 'msg'));
+
+    var act = el('div', 'card-actions');
+    var editBtn = el('button', '', confirmed ? '收起' : '编辑');
+    var confirmBtn = el('button', 'primary',
+      status === 'DRAFT' ? '标记已确认' : (status === 'CONFIRMED' ? '撤回确认' : statusLabel(status) + '（锁定）'));
+    if (status !== 'DRAFT' && status !== 'CONFIRMED') { confirmBtn.disabled = true; }
+    act.appendChild(editBtn); act.appendChild(confirmBtn);
+
+    if (status === 'CONFIRMED') {
+      var reqVal = (r.publish_request || '').trim();
+      var requested = !!reqVal && reqVal.indexOf('DONE') !== 0;
+      var pubBtn = el('button', 'primary', requested ? '发布处理中…' : (reqVal ? '重新发布' : '发布'));
+      if (requested) { pubBtn.disabled = true; }
+      pubBtn.addEventListener('click', function() { requestPublish(card, r, pubBtn); });
+      act.appendChild(pubBtn);
+    }
+
+    // 已提交（结果未知）的人工恢复入口：重新查询只轮询不重发；重新发布必须填理由留审计
+    if (status === 'SUBMITTED') {
+      var hasTaskId = !!(r.publish_run && r.publish_run.task_id);
+      var reqBtn = el('button', '', '重新查询结果');
+      if (!hasTaskId) {
+        reqBtn.disabled = true;
+        reqBtn.title = '没有已持久化的 task_id，无法查询（不会重发写请求）';
+      }
+      reqBtn.addEventListener('click', function() { requeryDraft(card, r, reqBtn); });
+      act.appendChild(reqBtn);
+
+      var recBtn = el('button', '', '人工确认重新发布');
+      if (hasTaskId) {
+        recBtn.disabled = true;
+        recBtn.title = '已有 task_id，请用「重新查询」续轮询，不要重新发布';
+      }
+      recBtn.addEventListener('click', function() { recoverDraft(card, r, recBtn); });
+      act.appendChild(recBtn);
+    }
+    card.appendChild(act);
+
+    // 待审核/已提交/已发布卡片：字段区默认折叠，放在操作按钮之后
+    if (!confirmed) { card.appendChild(detail); }
+
+    editBtn.addEventListener('click', function() {
+      detail.classList.toggle('open');
+      editBtn.textContent = detail.classList.contains('open') ? '收起' : '编辑';
+    });
+
+    confirmBtn.addEventListener('click', function() {
+      if (status === 'DRAFT') { confirmDraft(card, r, detail, editBtn, confirmBtn); }
+      else if (status === 'CONFIRMED') { unconfirmDraft(card, r, confirmBtn); }
+    });
+
+    return card;
+  }
+
+  function buildDetail(card, detail, r) {
+    var grid = el('div', 'grid');
+    grid.appendChild(fieldCell('俄语标题', makeTextarea(r.name_ru, 'name_ru'), true));
+    grid.appendChild(fieldCell('标题中文翻译', makeTextarea(r.name_zh, 'name_zh'), true));
+    grid.appendChild(fieldCell('商品描述', makeTextarea(r.desc_ru, 'desc_ru'), true));
+    grid.appendChild(fieldCell('描述中文翻译', makeTextarea(r.desc_zh, 'desc_zh'), true));
+
+    var categorySelect = makeSelect([], '', 'category_id', '— 请选择类目 —');
+    var typeSelect = makeSelect([], '', 'type_id', '— 请先选类目 —');
+    grid.appendChild(fieldCell('类目', categorySelect, false));
+    grid.appendChild(fieldCell('类型', typeSelect, false));
+
+    var offerInput = makeInput('text', r.offer_id, 'offer_id');
+    offerInput.readOnly = true;
+    grid.appendChild(fieldCell('offer_id（幂等键，不可改）', offerInput, false));
+
+    grid.appendChild(fieldCell('长mm', makeInput('number', r.depth_mm, 'depth_mm'), false));
+    grid.appendChild(fieldCell('宽mm', makeInput('number', r.width_mm, 'width_mm'), false));
+    grid.appendChild(fieldCell('高mm', makeInput('number', r.height_mm, 'height_mm'), false));
+    grid.appendChild(fieldCell('重量g', makeInput('number', r.weight_g, 'weight_g'), false));
+    grid.appendChild(fieldCell('价格', makeInput('number', r.price, 'price'), false));
+    grid.appendChild(fieldCell('VAT', makeSelect([
+      { value: '0', label: '0（免税）' }, { value: '0.05', label: '0.05（5%）' },
+      { value: '0.07', label: '0.07（7%）' }, { value: '0.1', label: '0.1（10%）' },
+      { value: '0.2', label: '0.2（20%）' }, { value: '0.22', label: '0.22（22%）' }
+    ], r.vat, 'vat', '— 请选择 —'), false));
+
+    var currencyInput = makeInput('text', r.currency || '（发布时按账户自动填充）', 'currency');
+    currencyInput.readOnly = true;
+    grid.appendChild(fieldCell('币种（自动跟随账户）', currencyInput, false));
+
+    detail.appendChild(grid);
+
+    var attrHost = el('div', 'attr-host');
+    attrHost.appendChild(el('p', 'hint', '选择类目与类型后加载该类目必填属性。'));
+    detail.appendChild(attrHost);
+
+    var imgBox = el('div', 'imgs');
+    (r.images || []).forEach(function(img) {
+      var link = el('a', '', img.name);
+      link.href = img.public_url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      imgBox.appendChild(link);
+    });
+    detail.appendChild(fieldCell('商品图片（公网 URL）', imgBox, true));
+
+    var saveBtn = el('button', 'primary', '保存修改');
+    saveBtn.addEventListener('click', function() { saveDraft(card, r, saveBtn); });
+    detail.appendChild(saveBtn);
+
+    // 类目 → 类型 → 必填属性 三级联动
+    var categories = [];
+    var seen = {};
+    categoryOptions.forEach(function(entry) {
+      var key = String(entry.description_category_id);
+      if (seen[key]) { return; }
+      seen[key] = true;
+      categories.push({ value: entry.description_category_id, label: entry.category_path });
+    });
+    categories.forEach(function(opt) {
+      var node = el('option', '', opt.label);
+      node.value = String(opt.value);
+      categorySelect.appendChild(node);
+    });
+    categorySelect.value = r.category_id ? String(r.category_id) : '';
+
+    function fillTypes() {
+      var currentCategory = categorySelect.value;
+      typeSelect.textContent = '';
+      var blank = el('option', '', currentCategory ? '— 请选择类型 —' : '— 请先选类目 —');
+      blank.value = '';
+      typeSelect.appendChild(blank);
+      categoryOptions.filter(function(entry) {
+        return String(entry.description_category_id) === currentCategory;
+      }).forEach(function(entry) {
+        var node = el('option', '', entry.type_name || ('类型 ' + entry.type_id));
+        node.value = String(entry.type_id);
+        if (entry.disabled) { node.disabled = true; }
+        typeSelect.appendChild(node);
+      });
+      typeSelect.value = r.type_id && currentCategory === String(r.category_id) ? String(r.type_id) : '';
+    }
+
+    function fillAttributes() {
+      var categoryId = categorySelect.value;
+      var typeId = typeSelect.value;
+      if (!categoryId || !typeId) {
+        attrHost.textContent = '';
+        attrHost.appendChild(el('p', 'hint', '选择类目与类型后加载该类目必填属性。'));
+        return;
+      }
+      attrHost.textContent = '';
+      attrHost.appendChild(el('p', 'hint', '正在加载该类目必填属性…'));
+      loadAttributes(categoryId, typeId).then(function(attributes) {
+        buildAttributeControls(attrHost, attributes, r);
+      }).catch(function(err) {
+        console.error('[drafts] 属性加载失败:', err);
+        attrHost.textContent = '';
+        attrHost.appendChild(el('p', 'msg bad', '必填属性加载失败：' + err.message));
+      });
+    }
+
+    categorySelect.addEventListener('change', function() {
+      fillTypes();
+      fillAttributes();
+    });
+    typeSelect.addEventListener('change', fillAttributes);
+
+    fillTypes();
+    if (r.category_id && r.type_id) { fillAttributes(); }
+  }
+
+  function adoptCandidate(card, r, candidate, idx, btn) {
+    btn.disabled = true;
+    api('/api/v1/drafts/' + r.id, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name_ru: candidate.ru, name_zh: candidate.zh || r.name_zh })
+    }).then(function() {
+      toast('已采用候选 ' + (idx + 1));
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 采用失败:', err);
+      btn.disabled = false;
+      setMsg(card, '采用失败：' + err.message, true);
+      toast('采用失败：' + err.message, true);
+    });
+  }
+
+  function saveDraft(card, r, btn) {
+    var ruNow = val(card, 'name_ru');
+    if (ruNow.length > MAX_TITLE) {
+      setMsg(card, '标题超长（' + ruNow.length + '/' + MAX_TITLE + '），请精简后再保存。', true);
+      return;
+    }
+    btn.disabled = true;
+    api('/api/v1/drafts/' + r.id, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(collect(card))
+    }).then(function() {
+      btn.disabled = false;
+      setMsg(card, '已保存。', false);
+      toast('已保存');
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 保存失败:', err);
+      btn.disabled = false;
+      setMsg(card, '保存失败：' + err.message, true);
+      toast('保存失败：' + err.message, true);
+    });
+  }
+
+  function confirmDraft(card, r, detail, editBtn, btn) {
+    // 客户端先按记录值/当前输入值自检一遍，缺项立刻红提示并自动展开编辑区
+    var missing = [];
+    [['category_id', '类目ID'], ['type_id', '类型ID']].forEach(function(pair) {
+      if (!fieldVal(card, r, pair[0])) { missing.push(pair[1]); }
+    });
+    [['depth_mm', '长mm'], ['width_mm', '宽mm'], ['height_mm', '高mm'],
+     ['weight_g', '重量g'], ['price', '价格']].forEach(function(pair) {
+      if (!(fieldNum(card, r, pair[0]) > 0)) { missing.push(pair[1]); }
+    });
+    if (!fieldVal(card, r, 'name_ru')) { missing.push('俄语标题'); }
+    if (!(r.images || []).length) { missing.push('商品图片'); }
+    if (missing.length) {
+      detail.classList.add('open');
+      editBtn.textContent = '收起';
+      setMsg(card, '不能确认，以下必填项缺失或为 0：' + missing.join('、') +
+        '（实物数据 AI 不可猜，补填后点「保存修改」或直接再点「标记已确认」）', true);
+      toast('不能确认：' + missing.join('、') + ' 缺失或为 0', true);
+      return;
+    }
+    btn.disabled = true;
+    var props = detail.classList.contains('open') ? collect(card) : {};
+    var chain = Object.keys(props).length
+      ? api('/api/v1/drafts/' + r.id, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(props)
+        })
+      : Promise.resolve();
+    chain.then(function() {
+      return api('/api/v1/drafts/' + r.id + '/confirm', { method: 'POST' });
+    }).then(function() {
+      toast('已确认，可点「发布」上架。');
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 确认失败:', err);
+      btn.disabled = false;
+      var labels = (err.payload && err.payload.missing || []).map(function(m) { return m.label; });
+      detail.classList.add('open');
+      editBtn.textContent = '收起';
+      setMsg(card, '不能确认：' + (labels.length ? labels.join('、') : err.message), true);
+      toast('不能确认：' + (labels.length ? labels.join('、') : err.message), true);
+    });
+  }
+
+  function unconfirmDraft(card, r, btn) {
+    btn.disabled = true;
+    api('/api/v1/drafts/' + r.id + '/unconfirm', { method: 'POST' }).then(function() {
+      toast('已撤回确认。');
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 撤回失败:', err);
+      btn.disabled = false;
+      setMsg(card, '撤回失败：' + err.message, true);
+      toast('撤回失败：' + err.message, true);
+    });
+  }
+
+  function requestPublish(card, r, btn) {
+    btn.disabled = true;
+    btn.textContent = '发布处理中…';
+    api('/api/v1/drafts/' + r.id + '/publish', { method: 'POST' }).then(function(data) {
+      setMsg(card, data && data.already_requested
+        ? '已有未完成的发布请求，等待服务器处理。'
+        : '发布指令已下达，服务器处理后结果会回写在本卡片。', false);
+      toast('发布指令已下达');
+      setTimeout(function() { load(); }, REFRESH_MS);
+    }).catch(function(err) {
+      console.error('[drafts] 发布指令失败:', err);
+      btn.disabled = false;
+      btn.textContent = '发布';
+      setMsg(card, '发布指令发送失败：' + err.message, true);
+      toast('发布指令发送失败：' + err.message, true);
+    });
+  }
+
+  // 只续轮询已持久化的 task_id，绝不重发写请求
+  function requeryDraft(card, r, btn) {
+    btn.disabled = true;
+    api('/api/v1/drafts/' + r.id + '/requery', { method: 'POST' }).then(function() {
+      toast('已重新查询，结果已回写。');
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 重新查询失败:', err);
+      btn.disabled = false;
+      setMsg(card, '重新查询失败：' + err.message, true);
+      toast('重新查询失败：' + err.message, true);
+    });
+  }
+
+  // 无 task_id 的结果未知草稿：必须人工确认并写明理由（写入审计记录）后才重新走发布
+  function recoverDraft(card, r, btn) {
+    var reason = window.prompt(
+      '该草稿的写请求结果未知且没有 task_id。\n' +
+      '请先到 Lotmi 后台核对是否已创建商品，确认不会重复后再重新发布。\n\n' +
+      '请填写重新发布理由（会写入审计记录）：'
+    );
+    if (!reason || !reason.trim()) { toast('已取消重新发布', true); return; }
+    btn.disabled = true;
+    api('/api/v1/drafts/' + r.id + '/recover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: reason.trim() })
+    }).then(function() {
+      toast('已记录审计并重新下达发布');
+      return load();
+    }).catch(function(err) {
+      console.error('[drafts] 重新发布失败:', err);
+      btn.disabled = false;
+      setMsg(card, '重新发布失败：' + err.message, true);
+      toast('重新发布失败：' + err.message, true);
+    });
+  }
+
+  document.getElementById('tabs').addEventListener('click', function(e) {
+    var btn = e.target.closest('.tab');
+    if (!btn) { return; }
+    document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+    btn.classList.add('active');
+    filter = btn.getAttribute('data-f');
+    load();
+  });
+
+  // 自动刷新：有人正在编辑时跳过，避免把输入到一半的内容冲掉
+  setInterval(function() {
+    if (document.querySelector('.detail.open')) { return; }
+    if (document.querySelector('.phrase-body:not([hidden])')) { return; }
+    if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { return; }
+    load();
+  }, REFRESH_MS);
+
+  Promise.all([loadCategories(), loadHistory()]).then(load);
+})();
+</script>
+</body>
+</html>

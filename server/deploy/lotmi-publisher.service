@@ -1,0 +1,19 @@
+[Unit]
+Description=Lotmi 上品发布 worker（预检 + 直连写接口 + 结果回写）
+After=network-online.target lotmi-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/lotmi
+EnvironmentFile=/etc/lotmi/lotmi.env
+ExecStart=/srv/lotmi/venv/bin/python -m app.publisher
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
